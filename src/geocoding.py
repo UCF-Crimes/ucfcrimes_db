@@ -1,6 +1,7 @@
 """Locate new reports using the monorepo's Google and campus address lookups."""
 
 import json
+import logging
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -8,6 +9,8 @@ from math import atan2, cos, radians, sin, sqrt
 
 import editdistance
 import requests
+
+logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
@@ -51,12 +54,12 @@ def google_results(endpoint: str, params: dict[str, str]) -> list[dict]:
             if status == "ZERO_RESULTS":
                 return []
             if status and status != "OK":
-                print(f"Google Maps returned status {status}.")
+                logger.warning("Google Maps %s returned status %s", endpoint, status)
                 return []
-        print("Google Maps returned an invalid response.")
+        logger.warning("Google Maps %s returned an invalid response", endpoint)
     except requests.RequestException as error:
         # Network exception messages can contain the API key.
-        print(f"Google Maps request failed: {type(error).__name__}")
+        logger.warning("Google Maps %s request failed: %s", endpoint, type(error).__name__)
     return []
 
 
@@ -74,7 +77,7 @@ def google_geocoder(address: str, api_key: str) -> tuple[float | None, float | N
                 location = results[0]["geometry"]["location"]
                 return round(location["lat"], 7), round(location["lng"], 7)
             except (KeyError, TypeError, ValueError):
-                print("Google Maps returned an invalid geocoding result.")
+                logger.warning("Google Maps returned an invalid geocoding result for %r", address)
     return None, None
 
 

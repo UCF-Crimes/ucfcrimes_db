@@ -1,11 +1,15 @@
 import argparse
+import logging
 from configparser import ConfigParser
 from datetime import datetime, timedelta
 from pathlib import Path
 from time import sleep
 
 from database import backup_crimes, save_cases
+from logging_setup import setup_logging
 from pdf import crime_load
+
+logger = logging.getLogger("ucfcrimes_db")
 
 
 def next_run_time(now: datetime) -> datetime:
@@ -19,9 +23,9 @@ def import_crimes(config: ConfigParser) -> None:
     )
     cases = crime_load()
     save_cases(database, cases, api_key)
-    print(f"Imported {len(cases)} reports into PostgreSQL.")
+    logger.info("Imported %d reports into PostgreSQL", len(cases))
     backup = backup_crimes(database, Path("backups"))
-    print(f"Crime CSV backed up to {backup}.")
+    logger.info("Backed up the crimes table to %s", backup)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -29,6 +33,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--config", type=Path, default=Path("config.ini"), help="Path to the INI configuration")
     parser.add_argument("--once", action="store_true", help="Import once and exit")
     options = parser.parse_args(argv)
+    setup_logging()
 
     config = ConfigParser(interpolation=None)
     with options.config.open(encoding="utf-8") as config_file:
@@ -41,5 +46,5 @@ def main(argv: list[str] | None = None) -> None:
 
         now = datetime.now()
         target_time = next_run_time(now)
-        print(f"Sleeping until {target_time}")
+        logger.info("Next import at %s", target_time)
         sleep((target_time - now).total_seconds())

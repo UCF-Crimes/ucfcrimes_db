@@ -3,6 +3,7 @@
 Based on the monorepo parser written by Ethan Frakes.
 """
 
+import logging
 import re
 from datetime import datetime
 from io import BytesIO
@@ -10,6 +11,8 @@ from typing import TypedDict
 
 import requests
 from pypdf import PdfReader
+
+logger = logging.getLogger(__name__)
 
 DAILY_LOG_URL = "https://police.ucf.edu/wp-content/uploads/clery/ALL%20DAILY%20crime%20log.pdf"
 CAMPUS_STARTS = ("MAIN", "UCF", "ROSEN")
@@ -117,7 +120,7 @@ def parse_pdf(content: bytes) -> list[CrimeReport]:
             try:
                 cases.append(parse_case(tokens))
             except (IndexError, ValueError):
-                print(f"Skipping incomplete or invalid report {tokens[0]}")
+                logger.warning("Skipping incomplete or invalid report %s: %s", tokens[0], " ".join(tokens[1:])[:200])
 
     if not cases:
         raise ValueError("The daily crime log contained no cases in the expected format.")

@@ -23,6 +23,8 @@ uv run src --config config.ini --once
 
 Use `--once` for cron or another external scheduler. With no `--once` flag, the loader runs on startup and again daily at 12:03 a.m. in the host's local time.
 
+It logs to stderr at INFO (`LOG_LEVEL=DEBUG` for more). Under systemd each line carries its journal priority, so `journalctl -u <unit> -p warning` shows only problems. Tests: `uv run pytest`.
+
 ### Disclaimers
 UCF Crimes gathers data from the UCFPD daily crime log and posts information to Instagram and Discord. Incidents are made public according to the Clery Act, a federal law that requires all U.S. colleges and universities (including foreign campuses of U.S. institutions), both public and private, to participate in federal student aid programs to maintain and disclose certain crime statistics and campus security/fire information. All information republished by UCF Crimes is gathered directly from the UCFPD daily crime log, and no erroneous or false information is injected into the posts.
 
