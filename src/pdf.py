@@ -1,27 +1,16 @@
-"""Parse the UCF Police Daily Crime Log.
+"""Download the UCF Police Daily Crime Log and turn its cases into database rows.
 
-Based on the monorepo parser written by Ethan Frakes.
+Parsing is done by crime_log.py, which is kept identical to the monorepo's copy.
 """
 
-import logging
-import re
-from datetime import datetime
-from io import BytesIO
 from typing import TypedDict
 
 import requests
-from pypdf import PdfReader
 
-logger = logging.getLogger(__name__)
+from crime_log import CrimeLogEntry, parse_pdf as parse_crime_log
 
 DAILY_LOG_URL = "https://police.ucf.edu/wp-content/uploads/clery/ALL%20DAILY%20crime%20log.pdf"
-CAMPUS_STARTS = ("MAIN", "UCF", "ROSEN")
-DISPOSITIONS = ("UNFOUNDED", "EXC", "ARREST", "INACTIVE", "CLOSED", "OPEN", "ACTIVE", "REPORT")
-CASE_ID = re.compile(r"\d{4}-(?:\d{4}|[A-Za-z]{3}\d{2})")
-TITLE_WORDS = re.compile(r"\b(?:TRAFFIC|TRESPASSING|DRUG|LAW|WARRANT)\b")
-JOINED_COLUMN = re.compile(r"(?<=\S)(?:" + "|".join(CAMPUS_STARTS + DISPOSITIONS) + ")")
-JOINED_ROSEN_COLUMN = re.compile(r"(?:HOSPITALITY|MANAGEMENT)(?=\S)")
-DATE_FORMATS = ("%m/%d/%y", "%m/%d/%Y")
+DB_DATETIME = "%Y-%m-%dT%H:%M:%SZ"
 
 
 class CrimeReport(TypedDict):
@@ -35,96 +24,24 @@ class CrimeReport(TypedDict):
     address: str
 
 
-def parse_date(value: str) -> datetime:
-    for date_format in DATE_FORMATS:
-        try:
-            return datetime.strptime(value, date_format)
-        except ValueError:
-            continue
-    raise ValueError(f"Invalid date: {value!r}")
-
-
-def is_date(value: str) -> bool:
-    try:
-        parse_date(value)
-    except ValueError:
-        return False
-    return True
-
-
-def format_timestamp(day: str, clock: str) -> str:
-    timestamp = datetime.combine(parse_date(day).date(), datetime.strptime(clock, "%H:%M").time())
-    return timestamp.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def tokenize_page(text: str) -> list[list[str]]:
-    text = JOINED_COLUMN.sub(r" \g<0>", text)
-    text = JOINED_ROSEN_COLUMN.sub(r"\g<0> ", text)
-
-    rows = []
-    current = []
-    for token in text.split():
-        if CASE_ID.fullmatch(token):
-            if current:
-                rows.append(current)
-            current = [token]
-        elif current:
-            current.append(token)
-    if current:
-        rows.append(current)
-    return rows
-
-
-def parse_case(tokens: list[str]) -> CrimeReport:
-    title_end = 2
-    while tokens[title_end] not in CAMPUS_STARTS:
-        if tokens[title_end] in DISPOSITIONS and not TITLE_WORDS.search(" ".join(tokens[1:title_end])):
-            break
-        title_end += 1
-
-    if tokens[title_end] in DISPOSITIONS:
-        campus = "UNSPECIFIED CAMPUS"
-        disposition_start = title_end
-    else:
-        disposition_start = title_end + 1
-        while tokens[disposition_start] not in DISPOSITIONS:
-            disposition_start += 1
-        campus = " ".join(tokens[title_end:disposition_start])
-
-    date_start = disposition_start + 1
-    while not is_date(tokens[date_start]):
-        date_start += 1
-
-    report_day, report_time, start_day, start_time, end_day, end_time = tokens[date_start:date_start + 6]
-    address = " ".join(tokens[date_start + 6:])
-    if not address:
-        raise ValueError("Missing address")
-
+def to_report(entry: CrimeLogEntry) -> CrimeReport:
     return {
-        "case_id": tokens[0],
-        "title": " ".join(tokens[1:title_end]),
-        "campus": campus,
-        "disposition": " ".join(tokens[disposition_start:date_start]),
-        "report_dt": format_timestamp(report_day, report_time),
-        "start_dt": format_timestamp(start_day, start_time),
-        "end_dt": format_timestamp(end_day, end_time),
-        "address": address,
+        "case_id": entry.case_id,
+        "title": entry.title,
+        "campus": entry.campus,
+        "disposition": entry.disposition,
+        "report_dt": entry.reported.strftime(DB_DATETIME),
+        "start_dt": entry.occurred_start.strftime(DB_DATETIME),
+        "end_dt": entry.occurred_end.strftime(DB_DATETIME),
+        "address": entry.address,
     }
 
 
 def parse_pdf(content: bytes) -> list[CrimeReport]:
-    reader = PdfReader(BytesIO(content))
-    cases = []
-    for page in reader.pages:
-        for tokens in tokenize_page(page.extract_text() or ""):
-            try:
-                cases.append(parse_case(tokens))
-            except (IndexError, ValueError):
-                logger.warning("Skipping incomplete or invalid report %s: %s", tokens[0], " ".join(tokens[1:])[:200])
-
-    if not cases:
-        raise ValueError("The daily crime log contained no cases in the expected format.")
-    return cases
+    reports = [to_report(entry) for entry in parse_crime_log(content)]
+    if not reports:
+        raise ValueError("The daily crime log contained no readable cases.")
+    return reports
 
 
 def crime_load() -> list[CrimeReport]:
