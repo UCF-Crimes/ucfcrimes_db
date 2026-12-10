@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from functools import lru_cache
 from pathlib import Path
 from math import atan2, cos, radians, sin, sqrt
@@ -42,24 +43,47 @@ def read_lookup(name: str) -> dict[str, str]:
     return json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
 
 
-def google_results(endpoint: str, params: dict[str, str]) -> list[dict]:
-    try:
-        response = requests.get(f"{GOOGLE_MAPS_URL}/{endpoint}", params=params, timeout=30)
-        response.raise_for_status()
-        data = response.json()
-        if isinstance(data, dict):
-            status = data.get("status")
-            if status == "OK" and isinstance(data.get("results"), list):
-                return data["results"]
-            if status == "ZERO_RESULTS":
-                return []
-            if status and status != "OK":
-                logger.warning("Google Maps %s returned status %s", endpoint, status)
-                return []
-        logger.warning("Google Maps %s returned an invalid response", endpoint)
-    except requests.RequestException as error:
-        # Network exception messages can contain the API key.
-        logger.warning("Google Maps %s request failed: %s", endpoint, type(error).__name__)
+ATTEMPTS = 3
+
+
+def google_results(endpoint: str, params: dict[str, str], sleep=time.sleep) -> list[dict]:
+    """Results of one Google Maps request. Timeouts, dropped connections, HTTP 5xx and
+    UNKNOWN_ERROR are usually transient, so they're retried with a short backoff."""
+    for attempt in range(1, ATTEMPTS + 1):
+        retry_in = 2 * attempt if attempt < ATTEMPTS else None
+        try:
+            response = requests.get(f"{GOOGLE_MAPS_URL}/{endpoint}", params=params, timeout=30)
+            if response.status_code >= 500 and retry_in:
+                logger.warning("Google Maps %s got HTTP %d; retrying in %ds", endpoint, response.status_code, retry_in)
+                sleep(retry_in)
+                continue
+            response.raise_for_status()
+            data = response.json()
+            if isinstance(data, dict):
+                status = data.get("status")
+                if status == "OK" and isinstance(data.get("results"), list):
+                    return data["results"]
+                if status == "ZERO_RESULTS":
+                    return []
+                if status == "UNKNOWN_ERROR" and retry_in:
+                    logger.warning("Google Maps %s got UNKNOWN_ERROR; retrying in %ds", endpoint, retry_in)
+                    sleep(retry_in)
+                    continue
+                if status:
+                    logger.warning("Google Maps %s returned status %s: %s", endpoint, status,
+                                   data.get("error_message", "no error message"))
+                    return []
+            logger.warning("Google Maps %s returned an invalid response", endpoint)
+        except (requests.Timeout, requests.ConnectionError) as error:
+            # Network exception messages can contain the API key, so only the type is logged.
+            if retry_in:
+                logger.warning("Google Maps %s request hit %s; retrying in %ds", endpoint, type(error).__name__, retry_in)
+                sleep(retry_in)
+                continue
+            logger.warning("Google Maps %s request failed after %d attempts: %s", endpoint, ATTEMPTS, type(error).__name__)
+        except (requests.RequestException, ValueError) as error:
+            logger.warning("Google Maps %s request failed: %s", endpoint, type(error).__name__)
+        return []
     return []
 
 

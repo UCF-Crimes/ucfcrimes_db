@@ -22,8 +22,8 @@ def import_crimes(config: ConfigParser) -> None:
         "geocoding", "google_maps_api_key", fallback=config.get("DISCORD", "gmaps_api_key", fallback="")
     )
     cases = crime_load()
-    save_cases(database, cases, api_key)
-    logger.info("Imported %d reports into PostgreSQL", len(cases))
+    inserted, updated = save_cases(database, cases, api_key)
+    logger.info("Crime database updated: %d new, %d updated", inserted, updated)
     backup = backup_crimes(database, Path("backups"))
     logger.info("Backed up the crimes table to %s", backup)
 

@@ -3,6 +3,8 @@
 Parsing is done by crime_log.py, which is kept identical to the monorepo's copy.
 """
 
+import logging
+from datetime import datetime, timedelta
 from typing import TypedDict
 
 import requests
@@ -11,6 +13,8 @@ from crime_log import CrimeLogEntry, parse_pdf as parse_crime_log
 
 DAILY_LOG_URL = "https://police.ucf.edu/wp-content/uploads/clery/ALL%20DAILY%20crime%20log.pdf"
 DB_DATETIME = "%Y-%m-%dT%H:%M:%SZ"
+
+logger = logging.getLogger(__name__)
 
 
 class CrimeReport(TypedDict):
@@ -37,8 +41,19 @@ def to_report(entry: CrimeLogEntry) -> CrimeReport:
     }
 
 
+def warn_future_dates(entry: CrimeLogEntry, now: datetime | None = None) -> None:
+    """The log has typos like year 2926. They're stored as printed, but worth a warning."""
+    latest_plausible = (now or datetime.now()) + timedelta(days=1)
+    for label, value in (("reported", entry.reported), ("start", entry.occurred_start), ("end", entry.occurred_end)):
+        if value > latest_plausible:
+            logger.warning("Case %s has a %s date in the future (%s); stored as printed", entry.case_id, label, value)
+
+
 def parse_pdf(content: bytes) -> list[CrimeReport]:
-    reports = [to_report(entry) for entry in parse_crime_log(content)]
+    entries = parse_crime_log(content)
+    for entry in entries:
+        warn_future_dates(entry)
+    reports = [to_report(entry) for entry in entries]
     if not reports:
         raise ValueError("The daily crime log contained no readable cases.")
     return reports
