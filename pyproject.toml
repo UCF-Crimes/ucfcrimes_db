@@ -8,13 +8,15 @@ version = "0.1.0"
 description = "PostgreSQL loader for the UCF Police Daily Crime Log"
 readme = "README.md"
 requires-python = ">=3.11"
-dynamic = ["dependencies"]
+dependencies = [
+    "editdistance>=0.8,<1",
+    "psycopg2-binary>=2.9,<3",
+    "pypdf>=5,<8",
+    "requests>=2.31,<3",
+]
 
 [project.scripts]
 ucfcrimes-db = "ucfcrimes_db.loader:main"
-
-[tool.setuptools.dynamic]
-dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.packages.find]
 where = ["src"]
