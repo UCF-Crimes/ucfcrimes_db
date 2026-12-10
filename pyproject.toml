@@ -5,7 +5,6 @@ description = "PostgreSQL loader for the UCF Police Daily Crime Log"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "editdistance>=0.8,<1",
     "psycopg2-binary>=2.9,<3",
     "pypdf>=5,<8",
     "requests>=2.31,<3",

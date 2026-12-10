@@ -11,9 +11,9 @@ cp config.example.ini config.ini
 
 Dependencies are declared in `pyproject.toml` and pinned in `uv.lock` ([uv](https://docs.astral.sh/uv/)). `uv add <package>` adds one; Dependabot keeps the lock updated.
 
-Set the database connection details in `config.ini`. By default the loader uses the existing `crimes` table with `case_id`, `title`, `campus`, `disposition`, `report_dt`, `start_dt`, `end_dt`, `address`, `place`, `lat`, and `lng` columns. The publishers expect the date fields in ISO timestamp format. The earlier `cases` table uses a different schema.
+Set the database connection details in `config.ini`. By default the loader uses the existing `crimes` table with `case_id`, `title`, `campus`, `disposition`, `report_dt`, `start_dt`, `end_dt`, and `address` columns. The publishers expect the date fields in ISO timestamp format. The earlier `cases` table uses a different schema.
 
-Set `google_maps_api_key` to enable Google geocoding for new cases. The loader also supports the monorepo's `[POSTGRESQL]` section and `[DISCORD]` section's `GMAPS_API_KEY`. Set `table = crimes` if the copied configuration contains a placeholder table name.
+The loader stores the crime log as printed and doesn't geocode: [central-florida-geocoder](https://github.com/UCF-Crimes/central-florida-geocoder) places each new address and names campus locations, through its triggers on the `crimes` table. The loader also reads the monorepo's `[POSTGRESQL]` section. Set `table = crimes` if the copied configuration contains a placeholder table name.
 
 ## Run
 
