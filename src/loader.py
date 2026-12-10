@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--config", type=Path, default=Path("config.ini"), help="Path to the INI configuration")
     parser.add_argument("--once", action="store_true", help="Import once and exit")
     parser.add_argument("--setup", action="store_true",
-                        help="Create the crime_emojis table and emojis_for() (sql/crime_emojis.sql), then exit")
+                        help="Create or update the lookup tables in sql/ (crime_emojis, title_words), then exit")
     options = parser.parse_args(argv)
     setup_logging()
 
