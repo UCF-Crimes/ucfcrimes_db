@@ -1,4 +1,4 @@
-from .loader import main
+from loader import main
 
 
 if __name__ == "__main__":

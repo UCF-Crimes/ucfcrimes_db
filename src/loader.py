@@ -4,8 +4,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from time import sleep
 
-from .database import backup_crimes, save_cases
-from .pdf import crime_load
+from database import backup_crimes, save_cases
+from pdf import crime_load
 
 
 def next_run_time(now: datetime) -> datetime:
