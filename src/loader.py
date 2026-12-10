@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from time import sleep
 
-from database import backup_crimes, save_cases
+from database import backup_crimes, save_cases, setup_database
 from logging_setup import setup_logging
 from pdf import crime_load
 
@@ -29,12 +29,18 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Update PostgreSQL from the UCF Police Daily Crime Log.")
     parser.add_argument("--config", type=Path, default=Path("config.ini"), help="Path to the INI configuration")
     parser.add_argument("--once", action="store_true", help="Import once and exit")
+    parser.add_argument("--setup", action="store_true",
+                        help="Create the crime_emojis table and emojis_for() (sql/crime_emojis.sql), then exit")
     options = parser.parse_args(argv)
     setup_logging()
 
     config = ConfigParser(interpolation=None)
     with options.config.open(encoding="utf-8") as config_file:
         config.read_file(config_file)
+
+    if options.setup:
+        setup_database(config["postgresql"] if config.has_section("postgresql") else config["POSTGRESQL"])
+        return
 
     while True:
         import_crimes(config)

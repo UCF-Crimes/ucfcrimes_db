@@ -25,6 +25,14 @@ Use `--once` for cron or another external scheduler. With no `--once` flag, the 
 
 It logs to stderr at INFO (`LOG_LEVEL=DEBUG` for more). Under systemd each line carries its journal priority, so `journalctl -u <unit> -p warning` shows only problems. Tests: `uv run pytest`.
 
+### Crime emojis
+
+Posts add emojis after each crime title, from the `crime_emojis` table: each row is a case-insensitive
+PostgreSQL regular expression and the emojis it adds. `uv run src --config config.ini --setup` creates
+the table (with the starting rules) and the `emojis_for(title)` function that readers call in their
+queries, e.g. `SELECT title, emojis_for(title) FROM crimes`. Edit the rules with SQL; no code changes
+or redeploys are needed. Readers need `SELECT` on `crime_emojis`.
+
 ### Disclaimers
 UCF Crimes gathers data from the UCFPD daily crime log and posts information to Instagram and Discord. Incidents are made public according to the Clery Act, a federal law that requires all U.S. colleges and universities (including foreign campuses of U.S. institutions), both public and private, to participate in federal student aid programs to maintain and disclose certain crime statistics and campus security/fire information. All information republished by UCF Crimes is gathered directly from the UCFPD daily crime log, and no erroneous or false information is injected into the posts.
 
