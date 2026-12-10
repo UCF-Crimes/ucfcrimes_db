@@ -1,4 +1,5 @@
 import csv
+import logging
 from configparser import SectionProxy
 from contextlib import closing
 from datetime import date
@@ -8,8 +9,9 @@ from tempfile import NamedTemporaryFile
 import psycopg2
 from psycopg2 import sql
 
-from geocoding import address_to_place, google_geocoder
 from pdf import CrimeReport
+
+logger = logging.getLogger(__name__)
 
 
 def connect(settings: SectionProxy):
@@ -19,6 +21,7 @@ def connect(settings: SectionProxy):
         dbname=settings["database"],
         user=settings["user"],
         password=settings["password"],
+        connect_timeout=15,
     )
 
 
@@ -27,26 +30,24 @@ def table_identifier(cursor, table: str) -> sql.Identifier:
     return sql.Identifier(*cursor.fetchone()[0])
 
 
-def save_cases(settings: SectionProxy, cases: list[CrimeReport], api_key: str) -> None:
+def save_cases(settings: SectionProxy, cases: list[CrimeReport]) -> tuple[int, int]:
+    """Insert new cases and refresh existing ones, exactly as the crime log prints them.
+    Returns (inserted, updated). Coordinates and place names come from the geocoder, which picks
+    up new addresses through its triggers on this table."""
     with closing(connect(settings)) as connection, connection.cursor() as cursor:
         table = table_identifier(cursor, settings.get("table", "crimes"))
-        update = sql.SQL("""
-            UPDATE {}
-            SET title = %(title)s, campus = %(campus)s, disposition = %(disposition)s,
-                report_dt = %(report_dt)s, start_dt = %(start_dt)s, end_dt = %(end_dt)s, address = %(address)s
-            WHERE case_id = %(case_id)s
-        """).format(table)
-        columns = ("case_id", "title", "campus", "disposition", "report_dt", "start_dt", "end_dt", "address", "place")
-        insert = sql.SQL("INSERT INTO {} ({}) VALUES ({})")
-        inserts = {
-            column_set: insert.format(
-                table,
-                sql.SQL(", ").join(map(sql.Identifier, column_set)),
-                sql.SQL(", ").join(map(sql.Placeholder, column_set)),
-            )
-            for column_set in (columns, columns + ("lat", "lng"))
-        }
+        columns = ("case_id", "title", "campus", "disposition", "report_dt", "start_dt", "end_dt", "address")
+        update = sql.SQL("UPDATE {} SET {} WHERE case_id = %(case_id)s").format(
+            table,
+            sql.SQL(", ").join(
+                sql.SQL("{} = {}").format(sql.Identifier(c), sql.Placeholder(c)) for c in columns if c != "case_id"
+            ),
+        )
+        insert = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+            table, sql.SQL(", ").join(map(sql.Identifier, columns)), sql.SQL(", ").join(map(sql.Placeholder, columns))
+        )
 
+        inserted = updated = 0
         for case in cases:
             with connection:
                 # Serialize competing imports of the same case without changing the live schema.
@@ -55,15 +56,12 @@ def save_cases(settings: SectionProxy, cases: list[CrimeReport], api_key: str) -
                 )
                 cursor.execute(update, case)
                 if cursor.rowcount:
+                    updated += 1
                     continue
-
-                address = case["address"]
-                lat, lng = google_geocoder(f"{address}, ORLANDO, FL", api_key)
-                place = address_to_place(address, lat, lng, api_key)
-                if lat is None or lng is None:
-                    cursor.execute(inserts[columns], {**case, "place": place})
-                else:
-                    cursor.execute(inserts[columns + ("lat", "lng")], {**case, "place": place, "lat": lat, "lng": lng})
+                cursor.execute(insert, case)
+                inserted += 1
+                logger.info("New case %s: %s at %s", case["case_id"], case["title"], case["address"])
+    return inserted, updated
 
 
 def backup_crimes(settings: SectionProxy, backup_dir: Path) -> Path:
