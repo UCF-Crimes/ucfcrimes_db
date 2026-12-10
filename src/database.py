@@ -86,8 +86,9 @@ def backup_crimes(settings: SectionProxy, backup_dir: Path) -> Path:
 
 
 def setup_database(settings: SectionProxy) -> None:
-    """Create or update the crime_emojis table and the emojis_for() function. Safe to run repeatedly."""
-    script = Path(__file__).resolve().parent.parent / "sql" / "crime_emojis.sql"
+    """Create or update the lookup tables readers use (sql/*.sql). Safe to run repeatedly."""
+    scripts = sorted((Path(__file__).resolve().parent.parent / "sql").glob("*.sql"))
     with connect(settings) as connection, connection.cursor() as cursor:
-        cursor.execute(script.read_text(encoding="utf-8"))
-    logger.info("crime_emojis and emojis_for() are set up")
+        for script in scripts:
+            cursor.execute(script.read_text(encoding="utf-8"))
+    logger.info("Set up %s", ", ".join(script.stem for script in scripts))
