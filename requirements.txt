@@ -1,4 +1,0 @@
-editdistance>=0.8,<1
-psycopg2-binary>=2.9,<3
-pypdf>=5,<8
-requests>=2.31,<3
