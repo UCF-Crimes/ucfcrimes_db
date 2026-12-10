@@ -3,11 +3,13 @@
 import json
 import re
 from functools import lru_cache
-from importlib.resources import files
+from pathlib import Path
 from math import atan2, cos, radians, sin, sqrt
 
 import editdistance
 import requests
+
+DATA_DIR = Path(__file__).resolve().parent / "data"
 
 GOOGLE_MAPS_URL = "https://maps.googleapis.com/maps/api"
 ORLANDO_BOUNDS = "28.522318,-81.407249|28.644500,-81.155722"
@@ -34,7 +36,7 @@ ADDRESS_SUBSTITUTIONS = {
 
 @lru_cache(maxsize=2)
 def read_lookup(name: str) -> dict[str, str]:
-    return json.loads(files("ucfcrimes_db").joinpath("data", name).read_text(encoding="utf-8"))
+    return json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
 
 
 def google_results(endpoint: str, params: dict[str, str]) -> list[dict]:

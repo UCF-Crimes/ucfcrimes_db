@@ -1,7 +1,3 @@
-[build-system]
-requires = ["setuptools>=66.1"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "ucfcrimes-db"
 version = "0.1.0"
@@ -15,11 +11,5 @@ dependencies = [
     "requests>=2.31,<3",
 ]
 
-[project.scripts]
-ucfcrimes-db = "ucfcrimes_db.loader:main"
-
-[tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-data]
-ucfcrimes_db = ["data/*.json"]
+[tool.uv]
+package = false

@@ -8,8 +8,8 @@ from tempfile import NamedTemporaryFile
 import psycopg2
 from psycopg2 import sql
 
-from .geocoding import address_to_place, google_geocoder
-from .pdf import CrimeReport
+from geocoding import address_to_place, google_geocoder
+from pdf import CrimeReport
 
 
 def connect(settings: SectionProxy):

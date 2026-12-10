@@ -9,7 +9,7 @@ uv sync
 cp config.example.ini config.ini
 ```
 
-Dependencies are declared in `pyproject.toml` and pinned in `uv.lock` ([uv](https://docs.astral.sh/uv/)). `uv add <package>` adds one; Dependabot keeps the lock updated. `pip install .` still works if you don't use uv.
+Dependencies are declared in `pyproject.toml` and pinned in `uv.lock` ([uv](https://docs.astral.sh/uv/)). `uv add <package>` adds one; Dependabot keeps the lock updated.
 
 Set the database connection details in `config.ini`. By default the loader uses the existing `crimes` table with `case_id`, `title`, `campus`, `disposition`, `report_dt`, `start_dt`, `end_dt`, `address`, `place`, `lat`, and `lng` columns. The publishers expect the date fields in ISO timestamp format. The earlier `cases` table uses a different schema.
 
@@ -18,10 +18,10 @@ Set `google_maps_api_key` to enable Google geocoding for new cases. The loader a
 ## Run
 
 ```sh
-uv run ucfcrimes-db --config config.ini --once
+uv run src --config config.ini --once
 ```
 
-Use `--once` for cron or another external scheduler. With no `--once` flag, the loader runs on startup and again daily at 12:03 a.m. in the host's local time. Both modes are also available via `python -m ucfcrimes_db`.
+Use `--once` for cron or another external scheduler. With no `--once` flag, the loader runs on startup and again daily at 12:03 a.m. in the host's local time.
 
 ### Disclaimers
 UCF Crimes gathers data from the UCFPD daily crime log and posts information to Instagram and Discord. Incidents are made public according to the Clery Act, a federal law that requires all U.S. colleges and universities (including foreign campuses of U.S. institutions), both public and private, to participate in federal student aid programs to maintain and disclose certain crime statistics and campus security/fire information. All information republished by UCF Crimes is gathered directly from the UCFPD daily crime log, and no erroneous or false information is injected into the posts.
