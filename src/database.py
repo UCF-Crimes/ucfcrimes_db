@@ -83,3 +83,11 @@ def backup_crimes(settings: SectionProxy, backup_dir: Path) -> Path:
             finally:
                 temporary.unlink(missing_ok=True)
     return destination
+
+
+def setup_database(settings: SectionProxy) -> None:
+    """Create or update the crime_emojis table and the emojis_for() function. Safe to run repeatedly."""
+    script = Path(__file__).resolve().parent.parent / "sql" / "crime_emojis.sql"
+    with connect(settings) as connection, connection.cursor() as cursor:
+        cursor.execute(script.read_text(encoding="utf-8"))
+    logger.info("crime_emojis and emojis_for() are set up")
